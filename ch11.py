@@ -89,7 +89,7 @@ def blocks_lost(p, tries=100000):
     return lost / tries, wrong / tries / 4
 
 
-print("  p   実験   式   中身のビット")
+print("p／実験／式／中身のビット")
 for p in (0.001, 0.01, 0.05, 0.11, 0.3):
     lost, wrong = blocks_lost(p)
     f = 1 - (1 - p) ** 7 - 7 * p * (1 - p) ** 6

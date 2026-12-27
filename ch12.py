@@ -43,7 +43,8 @@ import zlib
 from info import crc32
 
 boc = open("text/bocchan.txt", "rb").read()
-print(f"{crc32(b'123456789'):08X}")
+nine = b"123456789"
+print(f"{crc32(nine):08X}")
 print(f"{crc32(boc):08X} {zlib.crc32(boc):08X}",
       crc32(boc) == zlib.crc32(boc))
 hurt = bytearray(boc)
@@ -117,7 +118,7 @@ def fail(n, t, p):
         for w in range(t + 1))
 
 
-print("  p    ハミング(7,4) ゴレイ(23,12)")
+print("p／ハミング (7,4)／ゴレイ (23,12)")
 for p in (0.001, 0.01, 0.03, 0.05, 0.08, 0.11):
     print(f"{p:5}  {fail(7, 1, p):.7f}  ",
           f"{fail(23, 3, p):.7f}")

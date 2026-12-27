@@ -74,7 +74,7 @@ def failures(checks, n, p, tries=40):
 
 
 large = wiring(6000, rng)
-print("  p    長さ 1200   長さ 6000")
+print("p／長さ 1200／長さ 6000")
 for p in (0.05, 0.06, 0.07, 0.075, 0.08, 0.09):
     a, s = failures(small, 1200, p)
     b, t = failures(large, 6000, p)

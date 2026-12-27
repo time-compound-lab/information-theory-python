@@ -81,6 +81,72 @@ near("ch12", "$2^{11}$", 2**11, sum(math.comb(23, i) for i in range(4)), 0)
 near("ch13", "$-1.59$ dB", -1.59, 10 * math.log10(math.log(2)), 0.002)
 near("ch13", "13 倍のエネルギー", 13, 10**.959 / math.log(2), 0.02)
 
+db = lambda x: 10 * math.log10(x)
+near("ch13", "この点から線まで、横に 8 dB 近く", 8, 9.59 - db(3 / 2), 0.03)   # 速さ 1 の限りは (2^2 - 1)/2
+near("ch13", "横に 7.8 dB", 7.8, 9.59 - db(3 / 2), 0.005)
+near("ch13", "速さは 1 なので、限りは 1.76 dB", 1.76, db(3 / 2), 0.002)
+near("ch13", "11 dB", 11, 9.59 - db(math.log(2)), 0.02)
+near("ch14", "第13章で 8 dB 近くあった隙間", 8, 9.59 - db(3 / 2), 0.03)
+
+# 第14章：手で追う例（14.3 節）
+near("ch14", "= 0.74", 0.74, .9 * .8 + .1 * .2, 1e-9)
+near("ch14", "差は 0.48", 0.48, math.tanh(math.log(9) / 2) * math.tanh(math.log(4) / 2), 1e-9)
+L0 = math.log(9)
+note = 2 * math.atanh(math.tanh(L0 / 2) ** 2)
+near("ch14", "-\\ln 9 = -2.20", 2.20, L0, 0.002)
+near("ch14", "= +1.52", 1.52, note, 0.003)
+near("ch14", "= +0.84", 0.84, 2 * note - L0, 0.006)
+near("ch14", "$-0.68$", -0.68, note - L0, 0.002)
+near("ch14", "2.20 - 1.52 = +0.68", 0.68, L0 - note, 0.002)
+
+
+def heal_counts():
+    """図14-1 に書いた「まちがい」の数が、絵のますの違いと合うか（直り終わった 4 枚目を手本にする）"""
+    svg = (ROOT / "images/fig14_heal.svg").read_text(encoding="utf-8")
+    said = [int(n) for n in re.findall(r"まちがい (\d+)", svg)]
+    cells = [(float(x), float(y)) for x, y, c in re.findall(
+        r'<rect x="([\d.]+)" y="([\d.]+)"[^>]*?fill="(#\w+)"', svg) if c.lower() != "#ffffff"]
+    pics = [{(round((x - 20 - i % 2 * 540) / 6.9), round((y - 14 - i // 2 * 345) / 6.9)) for x, y in cells
+             if 0 <= x - 20 - i % 2 * 540 < 518 and 0 <= y - 14 - i // 2 * 345 < 276.5} for i in range(4)]
+    real = [len(p ^ pics[3]) for p in pics]
+    if said != real:
+        bad.append(f"図14-1 の「まちがい」{said} が、絵のますの違い {real} と合わない")
+
+
+def shortest_claim():
+    """two_readings の説明が「最短」と言うなら、いつも最短か（小さい符号を全部、総当たりと比べる）"""
+    import itertools
+    src = text("ch04")
+    fn = re.search(r"^def two_readings.*?(?=^\n\n)", src, re.S | re.M).group(0)
+    if "最短" not in fn:
+        return
+    ns = {}
+    exec(fn, ns)
+    w = ["".join(b) for n in (1, 2, 3, 4) for b in itertools.product("01", repeat=n)]
+    for code in itertools.combinations(w[:2] + w[14:], 3):
+        got, seen = ns["two_readings"](code), {}
+        for n in range(1, 6):
+            for ws in itertools.product(code, repeat=n):
+                seen[s] = seen.get(s := "".join(ws), 0) + 1
+        best = min((len(s) for s, c in seen.items() if c > 1), default=None)
+        if got and best and len(got) > best:
+            bad.append(f"two_readings は「最短」と言うが、{code} で長さ {len(got)}（最短は {best}）")
+            return
+
+
+def perfect_claim():
+    """すき間のない符号の長さの言い切り。1 か所を直すもの（ハミング）は 2^r - 1 でいくらでも長い"""
+    fit = lambda t: [n for n in range(2 * t + 2, 500)
+                     if (s := sum(math.comb(n, i) for i in range(t + 1))) & (s - 1) == 0]
+    if fit(1)[-1] != 255 or 23 not in fit(3):
+        bad.append("すき間のない符号の計算が合わない")
+    for para in text("ch12").split("\n\n"):
+        if re.search(r"すき間のない符号[^\n]*長さが 23 で止ま", para) and "ハミング" not in para:
+            bad.append("ch12：すき間のない符号の長さは 23 で止まらない（ハミング符号は長くできる）")
+
+
+heal_counts(), shortest_claim(), perfect_claim()
+
 # 第15章
 used = out("ch15", r"使った回数\D*(\d+)")
 near("ch15", "約 98 万", 98, used / 1e4, 0.005)

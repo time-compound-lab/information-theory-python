@@ -46,7 +46,7 @@ def alone(data, k):
     return round(bits / 8)
 
 
-print(" k  坊っちゃん  アリス")
+print("k／坊っちゃん／アリス")
 for k in (0, 1, 2, 3, 4, 6, 9):
     print(f"{k:2} {alone(boc, k):11,}",
           f"{alone(ali, k):7,}")
@@ -106,7 +106,8 @@ for nth in (1, 2, 3, 10, 168):
 import random
 from copy import deepcopy
 
-coin = random.Random(1948).randbytes(400)
+dice = random.Random(1948)
+coin = dice.randbytes(400)
 print(coin[:12].hex(" "), "…")
 text = expand(coin, 700, deepcopy(soseki))
 text = text.decode("utf-8", "ignore")
@@ -120,7 +121,7 @@ def after(reader, data):
     return round(sum(c) / 8)
 
 
-print("　　　　　　　坊っちゃん アリス")
+print("係／坊っちゃん／アリス")
 print("まっさらな係　　", round(sum(c_boc) / 8),
       "", round(sum(c_ali) / 8))
 print("坊っちゃんの後　", after(soseki, boc),
@@ -131,7 +132,8 @@ print("覚えた頁の数　　", len(soseki.memory),
       len(carroll.memory))
 
 
-noise = random.Random(7).randbytes(20000)
+dice = random.Random(7)
+noise = dice.randbytes(20000)
 z = squeeze(noise, Predictor())
 print(len(noise), "→", len(z))
 

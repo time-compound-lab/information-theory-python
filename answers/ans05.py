@@ -14,7 +14,8 @@ with contextlib.redirect_stdout(io.StringIO()):
     exec((ROOT / "ch05.py").read_text(encoding="utf-8"))
 
 fib = [1, 1, 2, 3, 5, 8, 13, 21]
-print(list(huffman(dict(enumerate(fib))).values()))
+ls = huffman(dict(enumerate(fib)))
+print(list(ls.values()))
 
 
 story = open("text/bocchan.txt", "rb").read().decode()

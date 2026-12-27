@@ -19,7 +19,7 @@ def average_of(times, sigma):
                for _ in range(times)) / times
 
 
-print("回数  まちがい（実験） 式")
+print("回数／まちがい（実験）／式")
 for times in (1, 10, 30, 100):
     bad = sum(average_of(times, 3) < 0
               for _ in range(20000)) / 20000
@@ -123,7 +123,7 @@ def price(capacity, R):
     return dB(1 / (2 * R * s * s))
 
 
-print("速さ   限り   ±1・軟  ±1・硬")
+print("速さ／限り／±1・軟／±1・硬")
 for R in (0.1, 0.25, 0.5, 0.75, 0.9):
     print(f"{R:4} {floor_price(R):7.3f}",
           f"{price(soft, R):7.3f}",

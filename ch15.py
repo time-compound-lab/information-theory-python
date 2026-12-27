@@ -69,7 +69,8 @@ print("線路を使った回数", used, "回")
 print("壊れたビット　　", flipped, "個")
 print("見張りの警報　　", alarms, "回")
 print("一字も違わないか", story == boc)
-print(story.decode().replace("\n", "")[:22])
+top = story.decode()[:30]
+print(top.replace("\n", "")[:22])
 
 
 def damaged(data):

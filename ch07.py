@@ -159,7 +159,8 @@ import random
 
 once = zlib.compress(boc, 9)
 twice = zlib.compress(once, 9)
-noise = random.Random(7).randbytes(len(boc))
+rng = random.Random(7)
+noise = rng.randbytes(len(boc))
 print("1 回目", len(once), " 2 回目", len(twice))
 print("でたらめ", len(noise), "→",
       len(zlib.compress(noise, 9)))

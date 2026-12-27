@@ -33,16 +33,17 @@ print(f"I(X;Y) = {hx - left:.3f} ビット")
 import re
 from info import shares
 
-alice = open("text/alice.txt").read().lower()
+alice = open("text/alice.txt").read()
+alice = alice.lower()
 alice = re.sub("[^a-z]+", " ", alice)
 
 
 def mutual(xs, ys):
     """二つの並びの、見かけの相互情報量"""
+    both = [*zip(xs, ys)]
     return (entropy(shares(xs).values())
             + entropy(shares(ys).values())
-            - entropy(shares([*zip(xs, ys)]).values())
-            )
+            - entropy(shares(both).values()))
 
 
 h1 = entropy(shares(alice).values())
@@ -55,7 +56,7 @@ for d in (1, 2, 3, 5, 10, 20, 50, 100, 1000):
 import random
 
 rng = random.Random(2)
-print("   個数  見かけの I  予想の式")
+print("個数／見かけの I／予想の式")
 for n in (100, 1000, 10000, 100000):
     xs = rng.choices(range(27), k=n)
     ys = rng.choices(range(27), k=n)

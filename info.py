@@ -93,7 +93,8 @@ class Span:
                 cut = HALF
             elif (self.lo >= QUARTER
                   and self.hi < 3 * QUARTER):
-                cut = QUARTER  # 持ち越し
+                # 持ち越し
+                cut = QUARTER
             else:
                 return
             self.lo = 2 * (self.lo - cut)
@@ -155,10 +156,10 @@ class Predictor:
     def turn(self):
         """次のバイトへ：七人が、それぞれの頁を開く"""
         self.node = 1
+        memory = self.memory
         self.pages = [
-            self.memory.setdefault(seen, {})
-            for seen in
-            (self.past[9 - k:] for k in ORDERS)]
+            memory.setdefault(self.past[9 - k:], {})
+            for k in ORDERS]
 
     def guess(self):
         """次のビットが 1 である確率"""
@@ -254,9 +255,11 @@ def wiring(n, rng):
             met |= pairs
         if not bad:
             return checks
-        for i in bad:  # まずい所を取り替える
+        # まずい所を取り替える
+        for i in bad:
             a, b = rng.randrange(6), rng.randrange(6)
-            c = checks[rng.randrange(len(checks))]
+            k = rng.randrange(len(checks))
+            c = checks[k]
             checks[i][a], c[b] = c[b], checks[i][a]
 
 

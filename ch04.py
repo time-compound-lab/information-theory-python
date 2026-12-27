@@ -16,7 +16,7 @@ print("章の頭の符号", seats([1, 1, 2, 2]))
 
 
 def two_readings(words):
-    """二通りに読める最短の列を返す。無ければ None"""
+    """二通りに読める列を一つ返す。無ければ None"""
     todo = [(a[len(b):], a)
             for a in words for b in words
             if a != b and a.startswith(b)]

@@ -63,7 +63,7 @@ from info import cross
 
 real = [1 - sum(marks) / len(marks),
         sum(marks) / len(marks)]
-print("言い張る「だめ」 実際   予想")
+print("言い張る「だめ」／実際／予想")
 for q in (1, 5, 10, 30, 50):
     enc = Encoder()
     for m in marks:

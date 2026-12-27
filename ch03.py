@@ -88,7 +88,7 @@ def loss(xs, k, seen, small=0.01):
 
 train, fresh = source(2000), source(2000)
 print(f"線 H = {line:.3f}")
-print(" k  学んだ列  新しい列")
+print("k／学んだ列／新しい列")
 for k in range(8):
     seen = Counter(pairs(train, k))
     print(f"{k:2} {loss(train, k, seen):8.3f}",
