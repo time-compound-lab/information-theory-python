@@ -1,0 +1,313 @@
+from collections import Counter
+from math import exp, log, log2
+
+
+def entropy(ps):
+    """確率の並び → エントロピー（ビット）"""
+    return -sum(p * log2(p) for p in ps if p > 0)
+
+
+def shares(seq):
+    """並びの中の、それぞれの割合"""
+    n = len(seq)
+    return {x: c / n for x, c in Counter(seq).items()}
+
+
+def cross(p, q):
+    """本当は p なのに、q だと思って払う平均（ビット）"""
+    return -sum(a * log2(b) for a, b in zip(p, q)
+                if a > 0)
+
+
+def kl(p, q):
+    """思い違いの値段（ビット）"""
+    return cross(p, q) - entropy(p)
+
+
+def codes(lengths):
+    """{文字: 長さ} → {文字: 符号語}。短い順、左から詰める"""
+    out, node, depth = {}, 0, 0
+    for l, x in sorted(
+            (l, x) for x, l in lengths.items()):
+        node <<= l - depth
+        depth = l
+        out[x] = format(node, f"0{depth}b")
+        node += 1
+    return out
+
+
+import heapq
+
+
+def huffman(weights):
+    """{文字: 重み} → {文字: 符号語の長さ}"""
+    heap = [(w, i, [x]) for i, (x, w)
+            in enumerate(weights.items())]
+    heapq.heapify(heap)
+    lengths = dict.fromkeys(weights, 0)
+    count = len(heap)
+    while len(heap) > 1:
+        w1, _, a = heapq.heappop(heap)
+        w2, _, b = heapq.heappop(heap)
+        for x in a + b:
+            lengths[x] += 1
+        heapq.heappush(heap, (w1 + w2, count, a + b))
+        count += 1
+    return lengths
+
+
+def pack(bits):
+    """0 と 1 の並び → バイトの列（端数は 0 で埋める）"""
+    bits = bits + [0] * (-len(bits) % 8)
+    digits = "1" + "".join(map(str, bits))
+    size = len(bits) // 8 + 1
+    return int(digits, 2).to_bytes(size, "big")[1:]
+
+
+def unpack(data):
+    """バイトの列 → 0 と 1（終わったら 0 が続く）"""
+    for byte in data:
+        for i in range(7, -1, -1):
+            yield byte >> i & 1
+    while True:
+        yield 0
+
+
+FULL, HALF, QUARTER = 2**32, 2**31, 2**30
+
+
+class Span:
+    """書き手と読み手が、同じように縮めていく区間"""
+    def __init__(self):
+        self.lo, self.hi = 0, FULL - 1
+
+    def narrow(self, a, b, n):
+        """[a/n, b/n) に縮める。決まった桁を順に返す"""
+        width = self.hi - self.lo + 1
+        self.hi = self.lo + width * b // n - 1
+        self.lo += width * a // n
+        while True:
+            if self.hi < HALF:
+                cut = 0
+            elif self.lo >= HALF:
+                cut = HALF
+            elif (self.lo >= QUARTER
+                  and self.hi < 3 * QUARTER):
+                cut = QUARTER  # 持ち越し
+            else:
+                return
+            self.lo = 2 * (self.lo - cut)
+            self.hi = 2 * (self.hi - cut) + 1
+            yield cut
+
+
+class Encoder(Span):
+    def __init__(self):
+        super().__init__()
+        self.wait, self.out = 0, []
+
+    def emit(self, bit):
+        self.out += [bit] + [1 - bit] * self.wait
+        self.wait = 0
+
+    def put(self, a, b, n):
+        for cut in self.narrow(a, b, n):
+            if cut == QUARTER:
+                self.wait += 1
+            else:
+                self.emit(int(cut == HALF))
+
+    def finish(self):
+        self.wait += 1
+        self.emit(int(self.lo >= QUARTER))
+        return pack(self.out)
+
+
+class Decoder(Span):
+    def __init__(self, data):
+        super().__init__()
+        self.bits, self.x = unpack(data), 0
+        for _ in range(32):
+            self.x = 2 * self.x + next(self.bits)
+
+    def peek(self, n):
+        """n 等分の、何番目にいるか"""
+        width = self.hi - self.lo + 1
+        at = self.x - self.lo
+        return ((at + 1) * n - 1) // width
+
+    def take(self, a, b, n):
+        """書き手の put と同じだけ縮める"""
+        for cut in self.narrow(a, b, n):
+            self.x = 2 * (self.x - cut)
+            self.x += next(self.bits)
+
+
+ORDERS = (0, 1, 2, 3, 4, 6, 9)
+
+
+class Predictor:
+    def __init__(self):
+        self.memory, self.trust = {}, {}
+        self.past = bytes(9)
+        self.turn()
+
+    def turn(self):
+        """次のバイトへ：七人が、それぞれの頁を開く"""
+        self.node = 1
+        self.pages = [
+            self.memory.setdefault(seen, {})
+            for seen in
+            (self.past[9 - k:] for k in ORDERS)]
+
+    def guess(self):
+        """次のビットが 1 である確率"""
+        cells = [g.get(self.node) for g in self.pages]
+        key = self.node, cells.count(None)
+        for i, g in enumerate(self.pages):
+            if cells[i] is None:
+                cells[i] = g[self.node] = [0.5, 1.5]
+        self.cells = cells
+        self.x = [log(p / (1 - p)) for p, n in cells]
+        self.w = self.trust.setdefault(key, [0.3] * 7)
+        z = sum(a * b for a, b in zip(self.w, self.x))
+        self.p = clip(1 / (1 + exp(-z)))
+        return self.p
+
+    def learn(self, bit):
+        """答えを見て、信用と頁を直す"""
+        step = 0.005 * (bit - self.p)
+        self.w[:] = [a + step * b
+                     for a, b in zip(self.w, self.x)]
+        for c in self.cells:
+            c[0] = clip(c[0] + (bit - c[0]) / c[1])
+            c[1] = min(c[1] + 1, 255)
+        self.node = 2 * self.node + bit
+        if self.node >= 256:
+            byte = bytes([self.node - 256])
+            self.past = self.past[1:] + byte
+            self.turn()
+
+
+def clip(p):
+    return min(max(p, 1 / 4096), 4095 / 4096)
+
+
+def slot(q, bit):
+    """1 なら [0, q)、0 なら [q, 65536) の区間"""
+    return (0, q, 65536) if bit else (q, 65536, 65536)
+
+
+def squeeze(data, model):
+    enc = Encoder()
+    for byte in data:
+        for j in range(7, -1, -1):
+            bit = byte >> j & 1
+            q = int(model.guess() * 65536)
+            enc.put(*slot(q, bit))
+            model.learn(bit)
+    return enc.finish()
+
+
+def expand(z, size, model):
+    dec, out = Decoder(z), bytearray()
+    for _ in range(size):
+        byte = 0
+        for _ in range(8):
+            q = int(model.guess() * 65536)
+            bit = int(dec.peek(65536) < q)
+            dec.take(*slot(q, bit))
+            model.learn(bit)
+            byte = 2 * byte + bit
+        out.append(byte)
+    return bytes(out)
+
+
+def h2(p):
+    """表が確率 p で出るコインのエントロピー"""
+    return entropy([p, 1 - p])
+
+
+def crc32(data):
+    """ZIP・gzip・PNG と同じ見張り番"""
+    r = 0xFFFFFFFF
+    for byte in data:
+        r ^= byte
+        for _ in range(8):
+            r = r >> 1 ^ (0xEDB88320 if r & 1 else 0)
+    return r ^ 0xFFFFFFFF
+
+
+def wiring(n, rng):
+    """どの検査も 6 ビット、どのビットも 3 検査に入る"""
+    ends = [v for v in range(n) for _ in range(3)]
+    rng.shuffle(ends)
+    checks = [ends[i:i + 6]
+              for i in range(0, 3 * n, 6)]
+    while True:
+        met, bad = set(), []
+        for i, c in enumerate(checks):
+            pairs = {(u, v) for u in c
+                     for v in c if u < v}
+            if len(pairs) < 15 or pairs & met:
+                bad.append(i)
+            met |= pairs
+        if not bad:
+            return checks
+        for i in bad:  # まずい所を取り替える
+            a, b = rng.randrange(6), rng.randrange(6)
+            c = checks[rng.randrange(len(checks))]
+            checks[i][a], c[b] = c[b], checks[i][a]
+
+
+def solve(checks):
+    """{従うビット: それを決める式} に解いておく"""
+    rows = {}
+    for c in checks:
+        row = sum(1 << v for v in c)
+        for v, r in rows.items():
+            if row >> v & 1:
+                row ^= r
+        if row:
+            v = row.bit_length() - 1
+            for u, r in rows.items():
+                if r >> v & 1:
+                    rows[u] = r ^ row
+            rows[v] = row
+    return rows
+
+
+def encode(body, rows, n):
+    """中身を自由なビットに置き、残りを式で決める"""
+    free = [v for v in range(n) if v not in rows]
+    x = sum(b << v for v, b in zip(free, body))
+    for v, row in rows.items():
+        x |= ((x & row).bit_count() & 1) << v
+    return [x >> v & 1 for v in range(n)]
+
+
+from math import atanh, tanh
+
+
+def gossip(checks, L, rounds=60):
+    """自信 L を回して直す。（ビットの列, 回数, 解けたか）"""
+    L = list(L)
+    told = [[0.0] * 6 for _ in checks]
+    for turn in range(1, rounds + 1):
+        for c, old in zip(checks, told):
+            t = [tanh((L[v] - m) / 2) or 1e-12
+                 for v, m in zip(c, old)]
+            whole = 1.0
+            for x in t:
+                whole *= x
+            for i, v in enumerate(c):
+                x = min(max(whole / t[i], -1 + 1e-12),
+                        1 - 1e-12)
+                new = 2 * atanh(x)
+                L[v] += new - old[i]
+                old[i] = new
+        bits = [int(x < 0) for x in L]
+        if not any(sum(bits[v] for v in c) % 2
+                   for c in checks):
+            return bits, turn, True
+    return bits, rounds, False
