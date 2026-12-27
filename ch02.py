@@ -40,10 +40,10 @@ alice = re.sub("[^a-z]+", " ", alice)
 
 def mutual(xs, ys):
     """二つの並びの、見かけの相互情報量"""
-    both = [*zip(xs, ys)]
-    return (entropy(shares(xs).values())
-            + entropy(shares(ys).values())
-            - entropy(shares(both).values()))
+    hx, hy, hxy = (
+        entropy(shares(s).values())
+        for s in (xs, ys, [*zip(xs, ys)]))
+    return hx + hy - hxy
 
 
 h1 = entropy(shares(alice).values())

@@ -4,6 +4,8 @@
 出力の枠は pastetest.py が実際に動かして照らすので、ここでは、文と表の中の数を、
 出力の枠の値か、その場の計算と比べる。
 """
+import functools
+import itertools
 import math
 import re
 import sys
@@ -12,7 +14,7 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "code"))
 sys.dont_write_bytecode = True
-from info import entropy, h2, kl  # noqa: E402
+from info import Predictor, entropy, h2, kl, squeeze  # noqa: E402
 
 bad = []
 
@@ -145,7 +147,34 @@ def perfect_claim():
             bad.append("ch12：すき間のない符号の長さは 23 で止まらない（ハミング符号は長くできる）")
 
 
-heal_counts(), shortest_claim(), perfect_claim()
+def claims():
+    """2026-12-27 読者レビュー【誤り】4 件。定理の抜けた条件と、言い過ぎ"""
+    # 定理5.2：10 個組に短い列から順に配ると、一意に復号できない代わりに H を割る。だから条件が要る
+    ps = sorted((.05**sum(g) * .95**(10 - sum(g)) for g in itertools.product((0, 1), repeat=10)), reverse=True)
+    short = sum(p * ((i + 1).bit_length() - 1) for i, p in enumerate(ps)) / 10
+    theorem = next((p for p in text("ch05").split("\n\n") if "**定理 5.2" in p), "")
+    if short < h2(.05) and "一意に復号" not in theorem:
+        bad.append(f"定理5.2 に「一意に復号できる」の条件が無い（無いと 1 文字 {short:.3f} ビットで H={h2(.05):.3f} を割る）")
+    # 完全符号：長さ 15 に、ハミングと同じ大きさで線形でないもの（ワシリエフ 1962）がある
+    ham = [w for w in range(128) if functools.reduce(lambda x, i: x ^ (i + 1) * (w >> i & 1), range(7), 0) == 0]
+    code = {u | (u ^ h) << 7 | ((u.bit_count() + (h == ham[1])) & 1) << 14 for u in range(128) for h in ham}
+    cover = {c ^ e for c in code for e in [0] + [1 << i for i in range(15)]}
+    other = len(code) == 2048 and len(cover) == 2**15 and any(a ^ b not in code for a in list(code)[:50] for b in code)
+    for name in ("ch12", "appendix_c"):
+        if other and re.search(r"\*\*それで全部\*\*|完全符号はほかに無い", text(name)):
+            bad.append(f"{name}：完全符号は「これで全部」ではない（無いのは、長さと直せる数のほかの組み合わせ）")
+    # 演習8.1：縮めたファイルにも規則は残っている（戻してから予測係に渡すと、ずっと小さくなる）
+    ans = text("appendix_a")
+    if "残っている規則が無いから" in ans:
+        bad.append("演習8.1：縮めたファイルに規則が残っていない、は誤り（戻してから縮めれば 15,652 バイト）")
+    near("appendix_a", "15,652 バイトになります", 15652, len(squeeze(boc[:60000], Predictor())), 0)
+    # 演習14.1：間違いが偶数人なら、伝言は正しい
+    q = 1 - 1 / (1 + math.exp(3))
+    if (1 + (2 * q - 1)**5) / 2 > q**5 + .01 and re.search("合っていて初めて正しい便り", ans):
+        bad.append("演習14.1：間違いが偶数人なら伝言は正しい（「全員が正しいときだけ」は誤り）")
+
+
+heal_counts(), shortest_claim(), perfect_claim(), claims()
 
 # 第15章
 used = out("ch15", r"使った回数\D*(\d+)")

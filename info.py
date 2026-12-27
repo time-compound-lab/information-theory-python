@@ -156,9 +156,9 @@ class Predictor:
     def turn(self):
         """次のバイトへ：七人が、それぞれの頁を開く"""
         self.node = 1
-        memory = self.memory
+        memory, past = self.memory, self.past
         self.pages = [
-            memory.setdefault(self.past[9 - k:], {})
+            memory.setdefault(past[9 - k:], {})
             for k in ORDERS]
 
     def guess(self):
